@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MPD CSV Validator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d12;
+    --surface: #111520;
+    --surface2: #161c2a;
+    --border: #1e2d45;
+    --accent: #00e5ff;
+    --accent2: #ff4757;
+    --accent3: #2ecc71;
+    --warn: #ffa502;
+    --text: #e8edf5;
+    --muted: #5a6a85;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo-icon {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, var(--accent), #0080ff);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 24px rgba(0,229,255,0.3);
+  }
+
+  .logo-text h1 {
+    font-family: var(--mono);
+    font-size: 20px;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .logo-text p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-family: var(--mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    background: rgba(0,229,255,0.1);
+    border: 1px solid rgba(0,229,255,0.3);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 100px;
+    letter-spacing: 1px;
+  }
+
+  /* SCHEMA DISPLAY */
+  .schema-section {
+    margin-bottom: 40px;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .schema-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .schema-header {
+    background: var(--surface2);
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .schema-columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 20px;
+  }
+
+  .col-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    transition: all 0.2s;
+  }
+
+  .col-chip .col-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    min-width: 18px;
+  }
+
+  .col-chip .col-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .col-chip.missing {
+    border-color: rgba(255,71,87,0.4);
+    background: rgba(255,71,87,0.08);
+  }
+
+  .col-chip.missing .col-name { color: var(--accent2); }
+
+  .col-chip.extra {
+    border-color: rgba(255,165,2,0.4);
+    background: rgba(255,165,2,0.08);
+  }
+
+  .col-chip.extra .col-name { color: var(--warn); }
+
+  .col-chip.valid {
+    border-color: rgba(46,204,113,0.3);
+  }
+
+  /* UPLOAD ZONE */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    background: var(--surface);
+    margin-bottom: 40px;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.04);
+    box-shadow: 0 0 40px rgba(0,229,255,0.08);
+  }
+
+  .upload-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .upload-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+  }
+
+  .upload-zone h3 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p {
+    color: var(--muted);
+    font-size: 14px;
+    font-family: var(--mono);
+  }
+
+  .upload-zone .hint {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+    letter-spacing: 0.5px;
+  }
+
+  /* RESULTS */
+  #results { display: none; }
+
+  .result-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.ok::before { background: var(--accent3); }
+  .stat-card.error::before { background: var(--accent2); }
+  .stat-card.warn::before { background: var(--warn); }
+  .stat-card.info::before { background: var(--accent); }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .stat-card.ok .stat-value { color: var(--accent3); }
+  .stat-card.error .stat-value { color: var(--accent2); }
+  .stat-card.warn .stat-value { color: var(--warn); }
+  .stat-card.info .stat-value { color: var(--accent); }
+
+  .stat-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* VALIDATION TABLE */
+  .result-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .result-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-block-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-ok { background: var(--accent3); box-shadow: 0 0 8px var(--accent3); }
+  .dot-error { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+  .dot-warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+
+  .count-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--bg);
+  }
+
+  .count-badge.ok { color: var(--accent3); border: 1px solid rgba(46,204,113,0.3); }
+  .count-badge.error { color: var(--accent2); border: 1px solid rgba(255,71,87,0.3); }
+  .count-badge.warn { color: var(--warn); border: 1px solid rgba(255,165,2,0.3); }
+
+  /* TABLE */
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+
+  thead tr {
+    background: rgba(0,229,255,0.05);
+  }
+
+  th {
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(30,45,69,0.5);
+    vertical-align: top;
+    color: var(--text);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .row-num {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .error-type {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+
+  .type-missing-col { background: rgba(255,71,87,0.15); color: #ff6b78; }
+  .type-extra-col { background: rgba(255,165,2,0.15); color: var(--warn); }
+  .type-empty { background: rgba(90,106,133,0.3); color: #8899aa; }
+  .type-date { background: rgba(0,229,255,0.15); color: var(--accent); }
+  .type-header { background: rgba(255,71,87,0.2); color: var(--accent2); }
+
+  .error-detail {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 4px;
+  }
+
+  .valid-row {
+    color: var(--accent3);
+    font-size: 11px;
+  }
+
+  /* COLUMN DIFF */
+  .diff-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 20px;
+  }
+
+  .diff-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .diff-chip.missing {
+    background: rgba(255,71,87,0.12);
+    border: 1px solid rgba(255,71,87,0.3);
+    color: #ff6b78;
+  }
+
+  .diff-chip.extra {
+    background: rgba(255,165,2,0.12);
+    border: 1px solid rgba(255,165,2,0.3);
+    color: var(--warn);
+  }
+
+  .diff-chip.ok {
+    background: rgba(46,204,113,0.08);
+    border: 1px solid rgba(46,204,113,0.2);
+    color: var(--accent3);
+  }
+
+  /* RESET BTN */
+  .reset-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 32px;
+  }
+
+  .reset-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* FILE NAME */
+  .file-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    margin-bottom: 24px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+
+  .file-info .file-icon { font-size: 20px; }
+  .file-info .file-name { color: var(--text); }
+  .file-info .file-meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+  /* LOADING */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 40px;
+  }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading p { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+
+  /* GLOBAL VERDICT */
+  .verdict {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 24px;
+    border-radius: 12px;
+    margin-bottom: 32px;
+    border: 1px solid;
+  }
+
+  .verdict.pass {
+    background: rgba(46,204,113,0.08);
+    border-color: rgba(46,204,113,0.3);
+  }
+
+  .verdict.fail {
+    background: rgba(255,71,87,0.08);
+    border-color: rgba(255,71,87,0.3);
+  }
+
+  .verdict-icon { font-size: 28px; }
+
+  .verdict-text h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .verdict.pass h3 { color: var(--accent3); }
+  .verdict.fail h3 { color: var(--accent2); }
+
+  .verdict-text p {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  footer {
+    padding: 40px 0 24px;
+    text-align: center;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    border-top: 1px solid var(--border);
+    margin-top: 48px;
+  }
+
+  @media (max-width: 600px) {
+    .header-inner { flex-direction: column; align-items: flex-start; }
+    .upload-zone { padding: 40px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">📊</div>
+        <div class="logo-text">
+          <h1>MPD CSV Validator</h1>
+          <p>Structure Verification Engine</p>
+        </div>
+      </div>
+      <span class="badge">v1.0.0</span>
+    </div>
+  </header>
+
+  <!-- SCHEMA REFERENCE -->
+  <div class="schema-section">
+    <div class="section-label">Expected Schema — 18 Columns</div>
+    <div class="schema-card">
+      <div class="schema-header">
+        <span>report_mpd.csv — Required Format</span>
+        <span>Delimiter: semicolon (;)</span>
+      </div>
+      <div class="schema-columns" id="schema-display"></div>
+    </div>
+  </div>
+
+  <!-- UPLOAD -->
+  <div id="upload-section">
+    <div class="section-label">Upload File</div>
+    <div class="upload-zone" id="drop-zone">
+      <input type="file" id="file-input" accept=".csv,.txt">
+      <div class="upload-icon">📂</div>
+      <h3>Drop your CSV file here</h3>
+      <p>or click to browse</p>
+      <div class="hint">Accepted: .csv — Delimiter: semicolon (;)</div>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Analyzing structure...</p>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <button class="reset-btn" onclick="resetAll()">← Upload Another File</button>
+
+    <div id="file-info-bar"></div>
+    <div id="verdict-box"></div>
+    <div class="result-summary" id="summary-stats"></div>
+
+    <!-- Column diff -->
+    <div class="section-label" style="margin-bottom:16px">Column Analysis</div>
+    <div class="result-block" id="col-diff-block">
+      <div class="result-block-header">
+        <div class="result-block-title">
+          <span class="status-dot" id="col-status-dot"></span>
+          <span id="col-status-label">Column Comparison</span>
+        </div>
+        <span class="count-badge" id="col-count-badge"></span>
+      </div>
+      <div class="diff-list" id="col-diff-list"></div>
+    </div>
+
+    <!-- Row errors -->
+    <div class="section-label" style="margin-bottom:16px">Row Validation</div>
+    <div class="result-block" id="row-block">
+      <div class="result-block-header">
+        <div class="result-block-title">
+          <span class="status-dot" id="row-status-dot"></span>
+          <span id="row-status-label">Row-by-Row Analysis</span>
+        </div>
+        <span class="count-badge" id="row-count-badge"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Row #</th>
+              <th>Status</th>
+              <th>Issue Type</th>
+              <th>Details</th>
+              <th>Found / Expected</th>
+            </tr>
+          </thead>
+          <tbody id="row-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>MPD CSV VALIDATOR · STRUCTURE VERIFICATION ENGINE · 2026</footer>
+
+<script>
+// ─── SCHEMA ──────────────────────────────────────────────────────────────────
+const EXPECTED_COLUMNS = [
+  'TANGGAL','OPSEL','KATEGORI',
+  'KODE_ORIGIN_PROVINSI','ORIGIN_PROVINSI',
+  'KODE_ORIGIN_KABUPATEN_KOTA','ORIGIN_KABUPATEN_KOTA',
+  'KODE_DEST_PROVINSI','DEST_PROVINSI',
+  'KODE_DEST_KABUPATEN_KOTA','DEST_KABUPATEN_KOTA',
+  'KODE_ORIGIN_SIMPUL','ORIGIN_SIMPUL',
+  'KODE_DEST_SIMPUL','DEST_SIMPUL',
+  'KODE_MODA','MODA','TOTAL'
+];
+const DELIMITER = ';';
+const DATE_COL = 0;      // TANGGAL
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+// ─── INIT SCHEMA DISPLAY ─────────────────────────────────────────────────────
+function initSchema() {
+  const wrap = document.getElementById('schema-display');
+  EXPECTED_COLUMNS.forEach((col, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'col-chip';
+    chip.innerHTML = `<span class="col-num">${String(i+1).padStart(2,'0')}</span>
+                      <span class="col-name">${col}</span>`;
+    wrap.appendChild(chip);
+  });
+}
+
+// ─── FILE INPUT ───────────────────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f) processFile(f);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) processFile(fileInput.files[0]);
+});
+
+// ─── MAIN PROCESSOR ──────────────────────────────────────────────────────────
+function processFile(file) {
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('upload-section').style.display = 'none';
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    setTimeout(() => {
+      const text = e.target.result;
+      const result = validateCSV(text, file.name, file.size);
+      renderResults(result, file);
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('results').style.display = 'block';
+    }, 600);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ─── VALIDATOR ────────────────────────────────────────────────────────────────
+function validateCSV(text, filename, filesize) {
+  const rawLines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+  if (rawLines.length === 0) return { error: 'File is empty.' };
+
+  const headerLine = rawLines[0];
+  const actualCols = headerLine.split(DELIMITER).map(c => c.trim());
+
+  // Column diff
+  const missingCols = EXPECTED_COLUMNS.filter(c => !actualCols.includes(c));
+  const extraCols = actualCols.filter(c => !EXPECTED_COLUMNS.includes(c));
+  const matchedCols = actualCols.filter(c => EXPECTED_COLUMNS.includes(c));
+  const colOrderCorrect = JSON.stringify(actualCols.filter(c => EXPECTED_COLUMNS.includes(c))) ===
+                          JSON.stringify(EXPECTED_COLUMNS.filter(c => actualCols.includes(c)));
+
+  const colIssues = missingCols.length + extraCols.length;
+  const headerValid = colIssues === 0 && actualCols.length === EXPECTED_COLUMNS.length;
+
+  // Row validation
+  const rowResults = [];
+  const dataLines = rawLines.slice(1);
+
+  dataLines.forEach((line, idx) => {
+    const rowNum = idx + 2;
+    const cells = line.split(DELIMITER);
+    const issues = [];
+
+    // Column count
+    if (cells.length !== EXPECTED_COLUMNS.length) {
+      issues.push({
+        type: 'column-count',
+        label: 'Column Count',
+        detail: `Expected ${EXPECTED_COLUMNS.length} columns`,
+        found: `${cells.length} columns`
+      });
+    }
+
+    // Date format
+    if (cells.length > DATE_COL) {
+      const dateVal = cells[DATE_COL].trim();
+      if (!DATE_REGEX.test(dateVal)) {
+        issues.push({
+          type: 'date',
+          label: 'Date Format',
+          detail: 'TANGGAL must match YYYY-MM-DD',
+          found: `"${dateVal}"`
+        });
+      }
+    }
+
+    // Empty required cells (check first 3 critical ones)
+    [0,1,2].forEach(ci => {
+      if (cells[ci] !== undefined && cells[ci].trim() === '') {
+        issues.push({
+          type: 'empty',
+          label: 'Empty Field',
+          detail: `Column "${EXPECTED_COLUMNS[ci]}" must not be empty`,
+          found: '(empty)'
+        });
+      }
+    });
+
+    // TOTAL must be numeric
+    const lastIdx = EXPECTED_COLUMNS.length - 1;
+    if (cells.length > lastIdx) {
+      const totalVal = cells[lastIdx].trim();
+      if (isNaN(Number(totalVal)) || totalVal === '') {
+        issues.push({
+          type: 'numeric',
+          label: 'Non-numeric TOTAL',
+          detail: 'TOTAL must be a number',
+          found: `"${totalVal}"`
+        });
+      }
+    }
+
+    rowResults.push({ rowNum, line, issues, valid: issues.length === 0 });
+  });
+
+  const validRows = rowResults.filter(r => r.valid).length;
+  const invalidRows = rowResults.filter(r => !r.valid).length;
+
+  return {
+    filename,
+    filesize,
+    totalLines: rawLines.length,
+    dataRows: dataLines.length,
+    actualCols,
+    missingCols,
+    extraCols,
+    matchedCols,
+    colIssues,
+    headerValid,
+    rowResults,
+    validRows,
+    invalidRows,
+    overallValid: headerValid && invalidRows === 0
+  };
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function renderResults(result, file) {
+  // File info
+  document.getElementById('file-info-bar').innerHTML = `
+    <div class="file-info">
+      <span class="file-icon">📄</span>
+      <div>
+        <div class="file-name">${result.filename}</div>
+        <div class="file-meta">${formatBytes(result.filesize)} · ${result.totalLines} lines total · ${result.dataRows} data rows</div>
+      </div>
+    </div>`;
+
+  // Verdict
+  const vBox = document.getElementById('verdict-box');
+  if (result.overallValid) {
+    vBox.innerHTML = `<div class="verdict pass">
+      <span class="verdict-icon">✅</span>
+      <div class="verdict-text">
+        <h3>VALID — Structure Passed</h3>
+        <p>All ${result.dataRows} rows conform to the expected MPD schema.</p>
+      </div>
+    </div>`;
+  } else {
+    const issues = result.colIssues + result.invalidRows;
+    vBox.innerHTML = `<div class="verdict fail">
+      <span class="verdict-icon">❌</span>
+      <div class="verdict-text">
+        <h3>INVALID — ${issues} Issue${issues!==1?'s':''} Found</h3>
+        <p>${result.headerValid ? 'Header OK' : 'Header has column issues'} · ${result.invalidRows} invalid row${result.invalidRows!==1?'s':''} · ${result.validRows} valid row${result.validRows!==1?'s':''}</p>
+      </div>
+    </div>`;
+  }
+
+  // Stats
+  document.getElementById('summary-stats').innerHTML = `
+    <div class="stat-card info">
+      <div class="stat-label">Total Columns</div>
+      <div class="stat-value">${result.actualCols.length}</div>
+      <div class="stat-sub">Expected: ${EXPECTED_COLUMNS.length}</div>
+    </div>
+    <div class="stat-card ${result.colIssues===0?'ok':'error'}">
+      <div class="stat-label">Column Issues</div>
+      <div class="stat-value">${result.colIssues}</div>
+      <div class="stat-sub">${result.missingCols.length} missing · ${result.extraCols.length} extra</div>
+    </div>
+    <div class="stat-card ok">
+      <div class="stat-label">Valid Rows</div>
+      <div class="stat-value">${result.validRows}</div>
+      <div class="stat-sub">of ${result.dataRows} data rows</div>
+    </div>
+    <div class="stat-card ${result.invalidRows===0?'ok':'error'}">
+      <div class="stat-label">Invalid Rows</div>
+      <div class="stat-value">${result.invalidRows}</div>
+      <div class="stat-sub">${result.dataRows>0?((result.invalidRows/result.dataRows*100).toFixed(1)):'0'}% of data</div>
+    </div>`;
+
+  // Column diff
+  const colList = document.getElementById('col-diff-list');
+  colList.innerHTML = '';
+
+  // Show all expected columns with status
+  EXPECTED_COLUMNS.forEach((col, i) => {
+    const present = result.actualCols.includes(col);
+    const chip = document.createElement('div');
+    chip.className = `diff-chip ${present ? 'ok' : 'missing'}`;
+    chip.innerHTML = `<span>${present ? '✓' : '✗'}</span><span>${String(i+1).padStart(2,'0')} ${col}</span>`;
+    colList.appendChild(chip);
+  });
+
+  result.extraCols.forEach(col => {
+    const chip = document.createElement('div');
+    chip.className = 'diff-chip extra';
+    chip.innerHTML = `<span>+</span><span>EXTRA: ${col}</span>`;
+    colList.appendChild(chip);
+  });
+
+  const colDot = document.getElementById('col-status-dot');
+  const colLabel = document.getElementById('col-status-label');
+  const colBadge = document.getElementById('col-count-badge');
+
+  if (result.colIssues === 0) {
+    colDot.className = 'status-dot dot-ok';
+    colLabel.textContent = 'All Columns Valid';
+    colBadge.className = 'count-badge ok';
+    colBadge.textContent = `${EXPECTED_COLUMNS.length}/${EXPECTED_COLUMNS.length} matched`;
+  } else {
+    colDot.className = 'status-dot dot-error';
+    colLabel.textContent = 'Column Mismatch Detected';
+    colBadge.className = 'count-badge error';
+    colBadge.textContent = `${result.colIssues} issue${result.colIssues!==1?'s':''}`;
+  }
+
+  // Row table
+  const tbody = document.getElementById('row-table-body');
+  tbody.innerHTML = '';
+
+  const rowDot = document.getElementById('row-status-dot');
+  const rowLabel = document.getElementById('row-status-label');
+  const rowBadge = document.getElementById('row-count-badge');
+
+  if (result.invalidRows === 0) {
+    rowDot.className = 'status-dot dot-ok';
+    rowLabel.textContent = 'All Rows Valid';
+    rowBadge.className = 'count-badge ok';
+    rowBadge.textContent = `${result.validRows} rows OK`;
+  } else {
+    rowDot.className = 'status-dot dot-error';
+    rowLabel.textContent = 'Row Errors Found';
+    rowBadge.className = 'count-badge error';
+    rowBadge.textContent = `${result.invalidRows} invalid`;
+  }
+
+  const TYPE_CLASS = {
+    'column-count': 'type-missing-col',
+    'date': 'type-date',
+    'empty': 'type-empty',
+    'numeric': 'type-extra-col',
+  };
+
+  result.rowResults.forEach(row => {
+    if (row.valid) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="row-num">${row.rowNum}</td>
+        <td><span class="valid-row">✓ VALID</span></td>
+        <td>—</td>
+        <td style="color:var(--muted);font-size:11px">All fields conform to schema</td>
+        <td>—</td>`;
+      tbody.appendChild(tr);
+    } else {
+      row.issues.forEach((issue, ii) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="row-num">${ii === 0 ? row.rowNum : ''}</td>
+          <td>${ii===0 ? '<span style="color:var(--accent2);font-size:11px">✗ INVALID</span>' : ''}</td>
+          <td><span class="error-type ${TYPE_CLASS[issue.type]||''}">${issue.label}</span></td>
+          <td>${issue.detail}</td>
+          <td style="font-size:11px;color:var(--warn)">${issue.found}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+  });
+
+  if (result.dataRows === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:32px;font-size:13px">No data rows found — only header present</td></tr>`;
+  }
+}
+
+function resetAll() {
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('file-info-bar').innerHTML = '';
+  document.getElementById('verdict-box').innerHTML = '';
+  fileInput.value = '';
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+initSchema();
+</script>
+</body>
+</html>

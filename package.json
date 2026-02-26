@@ -1,0 +1,21 @@
+{
+  "name": "format-verification",
+  "version": "1.0.0",
+  "description": "for verfication csv format make sure that's was right",
+  "main": "server.js",
+  "scripts": {
+    "test": "muca",
+    "start": "node server.js"
+  },
+  "keywords": [
+    "csv",
+    "report",
+    "verification"
+  ],
+  "author": "mucaa",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.2.1",
+    "multer": "^2.0.2"
+  }
+}
